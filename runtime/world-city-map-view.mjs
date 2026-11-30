@@ -381,7 +381,10 @@ export function renderWorldCityMap(host, context = {}) {
   let regionsPanelCollapsed = readClientFlag(REGION_PANEL_COLLAPSED_KEY, false);
   let markerOpacity = readWorldMapMarkerOpacity();
   let groupMarkers = readClientFlag(MARKER_GROUPS_KEY, true);
-  let state = getWorldCityMap();
+  const viewerState = (map) => isGM
+    ? map
+    : { ...map, regions: (map.regions ?? []).filter((region) => region.visible !== false) };
+  let state = viewerState(getWorldCityMap());
   let query = "";
   let selectedMarkerId = clean(context.focusMarkerId);
   let editorMarkerId = "";
@@ -963,7 +966,7 @@ export function renderWorldCityMap(host, context = {}) {
 
   function refresh(nextState = null) {
     if (destroyed) return;
-    state = nextState ? clone(nextState) : getWorldCityMap();
+    state = viewerState(nextState ? clone(nextState) : getWorldCityMap());
     titleEl && (titleEl.textContent = state.title || "Карта Найт-Сити");
     const modeText = positionPick ? "КЛИКНИТЕ ПО КАРТЕ — " + (positionPick === "party" ? "ПОЛОЖЕНИЕ ГРУППЫ" : "ПОЛОЖЕНИЕ ПЕРСОНАЖА")
       : pendingCatalogLocation ? "КЛИКНИТЕ ПО КАРТЕ — МЕСТО ИЗ КАТАЛОГА"

@@ -107,6 +107,16 @@ async function write(doc, changes) {
 
 async function publish(record) {
   const result = receipt(record);
+  const delivered = cityValues(game.messages).some((doc) => {
+    const previous = doc.flags?.[MID]?.[RECEIPT];
+    return previous?.id === result.id &&
+      previous.userId === result.userId &&
+      previous.status === result.status &&
+      previous.updatedAt === result.updatedAt &&
+      doc.whisper?.includes(result.userId) &&
+      actualAuthor(doc)?.isGM;
+  });
+  if (delivered) return result;
   try {
     requireCityGM();
     await ChatMessage.create({

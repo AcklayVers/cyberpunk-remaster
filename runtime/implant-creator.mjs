@@ -3,7 +3,7 @@ import { createInstalledPktSession, applyInstalledPktEdit, buildPktExport, isIns
 
 const PACKAGE_ID = "cyberpunk-remaster";
 const MODULE_ID = "cyberpunk-implant-creator";
-const MODULE_VERSION = "1.13.38";
+const MODULE_VERSION = "1.13.39";
 const REMASTER_IDS = [PACKAGE_ID, "sf2e-cyberware-pkt"];
 
 const IMPLANT_LABELS = {
@@ -4903,6 +4903,10 @@ async function activateImplant(item, preferredAction = null) {
   if (!config) return ui.notifications.warn("У этого импланта нет настроенной активации.");
   const actor = item.parent;
   if (!actor?.createEmbeddedDocuments) return ui.notifications.warn("Активация работает на экземпляре импланта у персонажа. Сначала добавьте предмет на Actor.");
+  if (!cyberwareInstalled(item)) {
+    ui.notifications.warn("Установите имплант перед активацией.");
+    return null;
+  }
   const existing = activeActivationEffect(item);
   if (existing) return ui.notifications.warn(`Эффект «${existing.name}» уже активен. Сначала отключите его или дождитесь окончания длительности.`);
   if (!(await consumeActivationUse(item, config, preferredAction))) return null;
@@ -5487,11 +5491,12 @@ function injectActivationControls(app, html) {
   const active = activeActivationEffect(item);
   const charges = activationChargeState(item, config);
   const noCharges = !active && charges.limited && !charges.available;
+  const installed = Boolean(item.parent) && cyberwareInstalled(item);
   const activateButton = document.createElement("button");
   activateButton.type = "button";
   activateButton.className = "cic-activate-button";
-  activateButton.disabled = Boolean(active || noCharges);
-  activateButton.innerHTML = `<i class="fa-solid fa-bolt"></i> ${active ? "Эффект активен" : noCharges ? `Нет зарядов (0/${charges.max})` : esc(activationActionDisplayName(item, config))}`;
+  activateButton.disabled = !installed || Boolean(active || noCharges);
+  activateButton.innerHTML = `<i class="fa-solid fa-bolt"></i> ${active ? "Эффект активен" : !installed ? "Имплант не установлен" : noCharges ? `Нет зарядов (0/${charges.max})` : esc(activationActionDisplayName(item, config))}`;
   activateButton.addEventListener("click", async () => { try { await activateImplant(item); app?.render?.(false); } catch (error) { console.error(`${MODULE_ID} | activation failed`, error); ui.notifications.error(error.message ?? String(error)); } });
   controls.appendChild(activateButton);
   if (active) {

@@ -98,6 +98,20 @@ test("pending inbox is isolated by target Actor", async () => {
   assert.equal(share.readArchiveShareInbox(user, "other").length, 0);
 });
 
+test("simultaneous inbox deliveries preserve both archive packets", async () => {
+  const user = makeUser("u2", "Bob");
+  const update = user.update.bind(user);
+  user.update = async (payload) => {
+    await Promise.resolve();
+    return update(payload);
+  };
+  await Promise.all([
+    share.enqueueArchiveSharePacket(user, { id: "share-a", targetActorId: "b1" }),
+    share.enqueueArchiveSharePacket(user, { id: "share-b", targetActorId: "b1" }),
+  ]);
+  assert.deepEqual(share.readArchiveShareInbox(user, "b1").map(packet => packet.id), ["share-a", "share-b"]);
+});
+
 test("conflicts use share origin first and title fallback second", () => {
   const store = baseStore("b1");
   store.notebooks.b1.entries.people.push({

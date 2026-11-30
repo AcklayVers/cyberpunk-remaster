@@ -20,6 +20,7 @@ const SHARE_THEME_PROPERTIES = Object.freeze([
 ]);
 const LOCAL_ONLY_FIELDS = Object.freeze(["pinned", "inbox", "createdAt"]);
 const pendingAcks = new Map();
+const inboxWrites = new Map();
 let socketInitialized = false;
 let shareOverlay = null;
 
@@ -145,6 +146,16 @@ async function writeArchiveShareInbox(user, inbox) {
   return payload;
 }
 
+function withInboxWrite(user, write) {
+  const key = userId(user) || user;
+  const previous = inboxWrites.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(write);
+  inboxWrites.set(key, next);
+  return next.finally(() => {
+    if (inboxWrites.get(key) === next) inboxWrites.delete(key);
+  });
+}
+
 function packetRecordOrigin(record, senderUserId, sourceActorId) {
   return {
     sourceUserId: String(record?.origin?.sourceUserId ?? senderUserId ?? ""),
@@ -194,7 +205,11 @@ export function createArchiveSharePacket({
   };
 }
 
-export async function enqueueArchiveSharePacket(user, packet) {
+export function enqueueArchiveSharePacket(user, packet) {
+  return withInboxWrite(user, () => enqueuePacket(user, packet));
+}
+
+async function enqueuePacket(user, packet) {
   if (!isObject(packet)) throw new Error("Некорректный пакет передачи.");
   const targetActorId = String(packet.targetActorId || "");
   if (!targetActorId) throw new Error("Пакет не привязан к Actor.");
@@ -209,7 +224,11 @@ export async function enqueueArchiveSharePacket(user, packet) {
   return packet;
 }
 
-export async function declineArchiveSharePacket(user, targetActorId, packetId) {
+export function declineArchiveSharePacket(user, targetActorId, packetId) {
+  return withInboxWrite(user, () => declinePacket(user, targetActorId, packetId));
+}
+
+async function declinePacket(user, targetActorId, packetId) {
   const inbox = readArchiveShareInboxState(user);
   const actorKey = String(targetActorId || "");
   const before = inbox.actors[actorKey] ?? [];
@@ -304,7 +323,11 @@ function ensureTargetNotebook(store, targetActorId, actor = null) {
   return notebook;
 }
 
-export async function acceptArchiveSharePacket(user, targetActorId, packetId, resolution = "update", {
+export function acceptArchiveSharePacket(user, targetActorId, packetId, resolution = "update", options = {}) {
+  return withInboxWrite(user, () => acceptPacket(user, targetActorId, packetId, resolution, options));
+}
+
+async function acceptPacket(user, targetActorId, packetId, resolution, {
   actor = null,
 } = {}) {
   if (!['update', 'copy'].includes(resolution)) return { accepted: false, cancelled: true, conflicts: [] };

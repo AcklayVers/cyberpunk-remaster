@@ -885,6 +885,7 @@ export function createNeuroArchiveController(
     gmActorId: "",
     gmContactId: "",
     gmMessageText: "",
+    personMessageDrafts: new Map(),
     gmReadAt: loadGmReadAt(),
     gmLastOpenedKey: "",
     gmLiveMessages: [],
@@ -2641,6 +2642,13 @@ export function createNeuroArchiveController(
         <button class="pcm-help-button" data-action="help">${fa("fa-circle-question")} <span>Как пользоваться</span></button><p class="pcm-help">Повторное нажатие кнопки вернёт окно на передний план.</p></aside>
         <main>${state.section === "dashboard" ? dashboard(book) : sectionView(book, state.section)}</main></div>${themePanel(book)}${helpPanel()}${lightboxView()}`;
     applyAppearance(book);
+    const composer = win.querySelector?.("[data-person-message-input]");
+    if (composer) composer.value = state.personMessageDrafts.get(personDraftKey(composer)) ?? "";
+  }
+
+  function personDraftKey(composer) {
+    const entryId = composer?.closest?.("[data-entry-id]")?.dataset.entryId;
+    return `${state.archiveUserId}:${state.store.activeActorId}:${entryId ?? ""}`;
   }
 
 
@@ -3344,8 +3352,10 @@ export function createNeuroArchiveController(
     try {
       state.cityMessageOps??={};const key=`${state.archiveUserId}:${state.store.activeActorId}:${person.id}`;
       if(state.cityMessageOps[key]?.body!==body)state.cityMessageOps[key]={body,id:createRuntimeId()};
-      await sendCityContactMessage({ownerUserId:state.archiveUserId,actorId:state.store.activeActorId,contactId:person.id,body,operationId:state.cityMessageOps[key].id});
-      delete state.cityMessageOps[key];render();return true;
+      const operation = state.cityMessageOps[key];
+      await sendCityContactMessage({ownerUserId:state.archiveUserId,actorId:state.store.activeActorId,contactId:person.id,body,operationId:operation.id});
+      if (state.cityMessageOps[key] === operation) delete state.cityMessageOps[key];
+      return true;
     }catch(error){notify(error.message,"warn");return false;}
   }
 
@@ -3632,6 +3642,10 @@ export function createNeuroArchiveController(
       state.gmMessageText = target.value;
       return;
     }
+    if (target.matches("[data-person-message-input]")) {
+      state.personMessageDrafts.set(personDraftKey(target), target.value);
+      return;
+    }
     if (target.matches("[data-theme-field]")) {
       const theme = bookAppearance();
       const field = target.dataset.themeField;
@@ -3882,11 +3896,12 @@ export function createNeuroArchiveController(
         render();
         return;
       }
-      const text = String(
+      const draft = String(
         state.gmMessageText ||
           root.querySelector("[data-gm-message-input]")?.value ||
           "",
-      ).trim();
+      );
+      const text = draft.trim();
       if (!text) {
         notify("Введите ответ игроку.", "warn");
         return;
@@ -3896,8 +3911,12 @@ export function createNeuroArchiveController(
         render();
         return;
       }
-      state.gmMessageText = "";
-      await sendMessageToContact(person, text);
+      const sent = await sendMessageToContact(person, text);
+      if (sent && state.gmMessageText === draft && state.gmUserId === thread.ownerUserId &&
+          state.gmActorId === thread.actorId && state.gmContactId === thread.contactId) {
+        state.gmMessageText = "";
+      }
+      render();
       return;
     }
     if (action === "gm-open-contact" && game.user?.isGM) {
@@ -4090,8 +4109,14 @@ export function createNeuroArchiveController(
       const input = root.querySelector(
         `[data-entry-id="${entry.id}"] [data-person-message-input]`,
       );
-      const sent = await sendMessageToContact(entry, input?.value ?? "");
-      if (sent && input) input.value = "";
+      const draft = input?.value ?? "";
+      const key = personDraftKey(input);
+      if (input) state.personMessageDrafts.set(key, draft);
+      const sent = await sendMessageToContact(entry, draft);
+      if (sent) {
+        if (state.personMessageDrafts.get(key) === draft) state.personMessageDrafts.delete(key);
+        render();
+      }
       return;
     }
     if (action === "add-person-gig" && entry?.type === "people") {

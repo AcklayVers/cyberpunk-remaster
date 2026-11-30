@@ -283,7 +283,9 @@ Hooks.on("preUpdateItem", (item, changes, options) => {
   if (hasChange(changes, "system.quantity")) {
     candidate.system.quantity = getChange(changes, "system.quantity");
   }
-  if (requestedInstalled && !wasInstalled) {
+  const slotUsageIncreased = wasInstalled &&
+    CyberwareTab.implantSlotUsage(candidate) > CyberwareTab.implantSlotUsage(item);
+  if (requestedInstalled && (!wasInstalled || slotUsageIncreased)) {
     const validation = CyberwareTab.installationValidation(
       validationActor,
       candidate,
@@ -300,7 +302,7 @@ Hooks.on("preUpdateItem", (item, changes, options) => {
       return false;
     }
   }
-  if (requestedInstalled !== wasInstalled) {
+  if (requestedInstalled !== wasInstalled || (requestedInstalled && hasChange(changes, "system.quantity"))) {
     planned[item.id] = candidate;
   }
 

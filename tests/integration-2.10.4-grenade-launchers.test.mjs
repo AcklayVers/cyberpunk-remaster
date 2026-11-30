@@ -1,4 +1,27 @@
 import assert from "node:assert/strict";
+
+test("two concurrent launcher actions cannot use the same last chamber and ammunition", async () => {
+  const { fireGrenadeLauncher } = await import("../runtime/grenade-launcher-action.mjs");
+  const actor = { id: "launcher-concurrency" };
+  let loaded = 1;
+  const launcher = {
+    id: "launcher", actor, type: "weapon", name: "Реактивный гранатомёт",
+    system: { ammo: { capacity: 1 } },
+    getFlag: () => loaded,
+    async setFlag(_scope, _key, value) { loaded = value; },
+  };
+  const ammo = {
+    id: "ammo", name: "Ракета", system: { quantity: 1 },
+    async update(changes) { this.system.quantity = changes["system.quantity"]; },
+  };
+  const messages = [];
+  const fire = () => fireGrenadeLauncher({ launcher, ammunition: ammo, createMessage: data => messages.push(data) });
+  const results = await Promise.all([fire(), fire()]);
+  assert.equal(results.filter(result => result.fired).length, 1);
+  assert.equal(messages.length, 1);
+  assert.equal(ammo.system.quantity, 0);
+  assert.equal(loaded, 0);
+});
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import fs from "node:fs/promises";

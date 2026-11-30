@@ -14,11 +14,13 @@ export function getWorldMapDossier({
   state,
   archiveRecords = [],
   links = marker.links || [],
+  isGM = false,
 }) {
   const regions = (state?.regions || [])
-    .filter((r) => worldMapPointInPolygon(marker, r.points))
+    .filter((r) => (isGM || r.visible !== false) && worldMapPointInPolygon(marker, r.points))
     .map((r) => ({
       id: r.id,
+      visible: r.visible !== false,
       name: r.name,
       threat: r.threat || "unknown",
       controller: r.controller || "",
@@ -49,16 +51,17 @@ export function getWorldMapDossier({
   };
 }
 export function publicWorldMapDossierPayload(dossier) {
+  const regions = dossier.regions.filter((region) => region.visible !== false);
   return {
     title: dossier.title,
     description: dossier.description,
     category: dossier.category,
-    regions: dossier.regions.map((r) => ({
+    regions: regions.map((r) => ({
       name: r.name,
       threat: r.threat,
       controller: r.controller,
     })),
-    services: [...dossier.services],
+    services: [...new Set(regions.flatMap((region) => region.services ?? []))],
     image: dossier.media.cover?.path || "",
   };
 }
@@ -105,6 +108,7 @@ export async function openWorldMapDossier(
       this.dossier = getWorldMapDossier({
         marker: this.marker,
         state,
+        isGM: game.user.isGM,
         archiveRecords:
           archiveContext.archiveRecords || listWorldMapArchiveRecords(),
         links: archiveContext.links || this.marker.links || [],

@@ -1,4 +1,5 @@
 import { isGrenadeLauncher, sanitizeLauncherSource, removeLegacyLauncherCast, migrateLauncherItemsOnActor } from './grenade-launcher-compat.mjs';
+import { enqueueActorOperation } from './actor-operation-queue.mjs';
 const MODULE_ID='cyberpunk-remaster';
 const LOADED='launcherLoaded';
 const esc=(s)=>String(s??'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,7 +35,16 @@ function inlineDamage(ammunition) {
   }
   return '';
 }
-export async function fireGrenadeLauncher({launcher,ammunition,createMessage}) {
+export function fireGrenadeLauncher({launcher,ammunition,createMessage}) {
+  const actor = launcher?.actor;
+  return enqueueActorOperation(actor?.uuid || actor?.id ? actor : launcher, () => {
+    const items = actor?.items;
+    const currentLauncher = items?.get ? items.get(launcher.id) : launcher;
+    const currentAmmo = items?.get && ammunition?.id ? items.get(ammunition.id) : ammunition;
+    return fireLoadedLauncher(currentLauncher, currentAmmo, createMessage);
+  });
+}
+async function fireLoadedLauncher(launcher, ammunition, createMessage) {
   if (!isGrenadeLauncher(launcher)) throw new Error('Выбранный предмет не является гранатомётом.');
   if (launcherLoaded(launcher)<1) return {fired:false,reason:'empty'};
   const quantity=Number(ammunition?.system?.quantity??0);
@@ -60,11 +70,15 @@ export async function fireGrenadeLauncher({launcher,ammunition,createMessage}) {
   await send({speaker:globalThis.ChatMessage?.getSpeaker?.({actor:launcher.actor}),content,flags:{[MODULE_ID]:{launcherFiring:true,launcherId:launcher.id,ammunitionId:ammunition.id}}});
   return {fired:true,loaded:loaded-1,dc};
 }
-export async function reloadGrenadeLauncher({launcher}) {
-  if(!isGrenadeLauncher(launcher)) throw new Error('Это не гранатомёт.');
-  const value=magazineCapacity(launcher);
-  await launcher.setFlag(MODULE_ID,LOADED,value);
-  return value;
+export function reloadGrenadeLauncher({launcher}) {
+  const actor = launcher?.actor;
+  return enqueueActorOperation(actor?.uuid || actor?.id ? actor : launcher, async () => {
+    const current = actor?.items?.get ? actor.items.get(launcher.id) : launcher;
+    if (!isGrenadeLauncher(current)) throw new Error('Это не гранатомёт.');
+    const value = magazineCapacity(current);
+    await current.setFlag(MODULE_ID, LOADED, value);
+    return value;
+  });
 }
 
 async function chooseAmmo(launcher,actor) {

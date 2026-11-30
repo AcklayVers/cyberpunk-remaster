@@ -2649,9 +2649,21 @@ export async function createCyberArchiveController(hostRoot, { requestClose = as
     if(game.user.isGM)return notify("Для ответа используй GM // НЕЙРО-СЕТЬ.","warn");
     const actor=actorById(state.store.activeActorId);if(!actor||!person)return;
     const fallbackThreadId=neuroThreadId(userId,actor.id,person.id),route=unifiedRouteForPerson(actor,person),threadId=person.neuroConversationId||route.threadId||fallbackThreadId;
-    const body=String(state.neuroDrafts[threadId]||state.neuroDrafts[fallbackThreadId]||"").trim();if(!body)return;
-    state.cityMessageOps??={};if(state.cityMessageOps[threadId]?.body!==body)state.cityMessageOps[threadId]={body,id:createRuntimeId()};
-    try{await sendCityContactMessage({ownerUserId:userId,actorId:actor.id,contactId:person.id,body,operationId:state.cityMessageOps[threadId].id});state.neuroDrafts[threadId]="";state.neuroDrafts[fallbackThreadId]="";delete state.cityMessageOps[threadId];saveLocal();render();}catch(error){notify(error.message,"warn");}
+    const drafts = new Map([threadId, fallbackThreadId].map(id => [id, state.neuroDrafts[id]]));
+    const body = String(drafts.get(threadId) || drafts.get(fallbackThreadId) || "").trim();
+    if (!body) return;
+    state.cityMessageOps ??= {};
+    if (state.cityMessageOps[threadId]?.body !== body) state.cityMessageOps[threadId] = { body, id: createRuntimeId() };
+    const operation = state.cityMessageOps[threadId];
+    try {
+      await sendCityContactMessage({ownerUserId:userId,actorId:actor.id,contactId:person.id,body,operationId:operation.id});
+      if (state.cityMessageOps[threadId] === operation) {
+        for (const [id, draft] of drafts) if (state.neuroDrafts[id] === draft) state.neuroDrafts[id] = "";
+        delete state.cityMessageOps[threadId];
+      }
+      saveLocal();
+      render();
+    } catch (error) { notify(error.message,"warn"); }
   }
 
   function neuroContactPanel(person, book = notebook()) {
@@ -2730,9 +2742,27 @@ export async function createCyberArchiveController(hostRoot, { requestClose = as
   }
 
   async function sendNeuroGm() {
-    if(!game.user.isGM)return;const target=gmNeuroCurrentTarget(),body=String(state.neuroGmText||"").trim();if(!target||!body)return;
-    const key=`${target.playerUserId}:${target.playerActorId}:${target.contactId}`;state.cityMessageOps??={};if(state.cityMessageOps[key]?.body!==body)state.cityMessageOps[key]={body,id:createRuntimeId()};
-    try{await sendCityContactMessage({ownerUserId:target.playerUserId,actorId:target.playerActorId,contactId:target.contactId,body,operationId:state.cityMessageOps[key].id});state.neuroGmText="";delete state.cityMessageOps[key];saveLocal();render();}catch(error){notify(error.message,"warn");}
+    if (!game.user.isGM) return;
+    const target = gmNeuroCurrentTarget();
+    const draft = state.neuroGmText;
+    const body = String(draft || "").trim();
+    if (!target || !body) return;
+    const { playerUserId, playerActorId, contactId } = target;
+    const key = `${playerUserId}:${playerActorId}:${contactId}`;
+    state.cityMessageOps ??= {};
+    if (state.cityMessageOps[key]?.body !== body) state.cityMessageOps[key] = { body, id: createRuntimeId() };
+    const operation = state.cityMessageOps[key];
+    try {
+      await sendCityContactMessage({ownerUserId:playerUserId, actorId:playerActorId, contactId, body, operationId:operation.id});
+      if (state.cityMessageOps[key] === operation) {
+        const current = gmNeuroCurrentTarget();
+        if (state.neuroGmText === draft && current?.playerUserId === playerUserId &&
+            current?.playerActorId === playerActorId && current?.contactId === contactId) state.neuroGmText = "";
+        delete state.cityMessageOps[key];
+      }
+      saveLocal();
+      render();
+    } catch(error) { notify(error.message,"warn"); }
   }
 
   function gmNeuroView() {

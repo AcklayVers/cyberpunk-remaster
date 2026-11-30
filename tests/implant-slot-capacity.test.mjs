@@ -295,3 +295,16 @@ test("native update validates the new quantity of a single item being installed"
     false,
   );
 });
+
+test("installed quantity increases share the projected slot budget within one update", () => {
+  const guard = nativeUpdateGuard();
+  const actor = { type: "character", items: [] };
+  const first = { ...implant("first", 2), actor };
+  const second = { ...implant("second", 2), actor };
+  actor.items = [first, second];
+  const options = {};
+  assert.notEqual(guard(first, { "system.quantity": 2 }, options), false);
+  assert.equal(guard(second, { system: { quantity: 2 } }, options), false);
+  first.system.quantity = 4;
+  assert.notEqual(guard(first, { "system.quantity": 3 }, {}), false);
+});

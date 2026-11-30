@@ -16,9 +16,9 @@ test("2.8.4 compatibility floor and changelog remain preserved", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(manifest.version, pkg.version);
   assert.equal(manifest.compatibility.minimum, "14.360");
-  assert.equal(manifest.compatibility.verified, "14.370");
+  assert.equal(manifest.compatibility.verified, "14.371");
   assert.equal(manifest.relationships.systems[0].compatibility.minimum, "1.6.1");
-  assert.match(read("README.md"), /Foundry VTT:\s*\*\*14\.360\+\*\*.*14\.370/u);
+  assert.match(read("README.md"), /Foundry VTT:\s*\*\*14\.360\+\*\*.*14\.371/u);
   assert.match(read("README.md"), /SF2e:\s*\*\*1\.6\.1\+\*\*/u);
   assert.match(read("CHANGELOG.md"), /## 2\.8\.4\b/u);
 });

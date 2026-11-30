@@ -16,12 +16,12 @@ test("integrated manifest and package versions are synchronized", () => {
   const pkg = JSON.parse(read("package.json"));
   assert.equal(manifest.version, pkg.version);
   assert.equal(manifest.compatibility.minimum, "14.360");
-  assert.equal(manifest.compatibility.verified, "14.370");
+  assert.equal(manifest.compatibility.verified, "14.371");
   assert.equal(manifest.relationships.systems[0].compatibility.minimum, "1.6.1");
-  assert.equal(manifest.relationships.systems[0].compatibility.verified, "1.7.1");
+  assert.equal(manifest.relationships.systems[0].compatibility.verified, "1.7.2");
   assert.match(read("README.md"), new RegExp(`Версия:\\s*\\*\\*${manifest.version.replaceAll(".", "\\.")}\\*\\*`, "u"));
-  assert.match(read("README.md"), /Foundry VTT:\s*\*\*14\.360\+\*\*.*14\.370/u);
-  assert.match(read("README.md"), /SF2e:\s*\*\*1\.6\.1\+\*\*.*1\.7\.1/u);
+  assert.match(read("README.md"), /Foundry VTT:\s*\*\*14\.360\+\*\*.*14\.371/u);
+  assert.match(read("README.md"), /SF2e:\s*\*\*1\.6\.1\+\*\*.*1\.7\.2/u);
   assert.match(read("CHANGELOG.md"), new RegExp(`## ${manifest.version.replaceAll(".", "\\.")}\\b`, "u"));
 });
 

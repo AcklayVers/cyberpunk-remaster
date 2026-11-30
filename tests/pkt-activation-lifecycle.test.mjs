@@ -8,6 +8,19 @@ import {
 
 const MID = "cyberpunk-remaster",
   CREATOR = "cyberpunk-implant-creator";
+
+test("an implant in inventory cannot create an active effect or spend a charge", async (t) => {
+  const { actor, extra, api, effect } = await fixture(t);
+  await effect.delete();
+  const action = actor.items.find(item => item.type === "action");
+  action.system.frequency.value = 1;
+  extra.flags[MID].installed = false;
+  extra.system.equipped.carryType = "worn";
+  const effects = actor.items.filter(item => item.type === "effect").map(item => item.id);
+  assert.equal(await api.activateImplant(extra, action), null);
+  assert.equal(action.system.frequency.value, 1);
+  assert.deepEqual(actor.items.filter(item => item.type === "effect").map(item => item.id), effects);
+});
 async function fixture(t) {
   const hooks = new Map(),
     init = [];

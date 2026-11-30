@@ -440,6 +440,22 @@ test("lost creation response commits through the persisted exact operation item 
   assert.equal(e.calls.refund, 0);
 });
 
+test("recovery does not republish a delivered purchase receipt", async () => {
+  const e = await setup();
+  const doc = await e.request();
+  assert.equal((await e.api.processCityShopPurchase(doc)).status, "committed");
+  const receipts = () => [...game.messages.values()].filter(message => message.flags?.[MID]?.cityShopPurchaseReceipt);
+  assert.equal(receipts().length, 1);
+  await e.api.resumeCityShopPurchases();
+  await e.api.processCityShopPurchase(doc);
+  assert.equal(receipts().length, 1);
+  game.messages.delete(receipts()[0].id);
+  await e.api.resumeCityShopPurchases();
+  assert.equal(receipts().length, 1);
+  assert.equal(e.calls.debit, 1);
+  assert.equal(e.actor.items.size, 1);
+});
+
 test("unknown delivery without an item blocks replay and never auto refunds", async () => {
   const e = await setup();
   e.actor.createEmbeddedDocuments = async () => {

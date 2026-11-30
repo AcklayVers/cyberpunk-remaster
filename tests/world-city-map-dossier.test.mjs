@@ -49,6 +49,24 @@ test("overlapping regions appear and private records never enter public payload"
     /SECRET|archiveRecords/,
   );
 });
+test("hidden districts stay out of player dossiers and published GM cards", async () => {
+  const m = await load();
+  const points = [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }];
+  const marker = { id: "m", title: "Bar", x: 0.5, y: 0.5 };
+  const state = {
+    categories: [],
+    regions: [
+      { id: "a", name: "Public", points, services: ["Бар"] },
+      { id: "b", name: "Hidden", points, visible: false, services: ["Тайник"] },
+    ],
+  };
+  assert.deepEqual(m.getWorldMapDossier({ marker, state }).regions.map(region => region.id), ["a"]);
+  const gm = m.getWorldMapDossier({ marker, state, isGM: true });
+  assert.deepEqual(gm.regions.map(region => region.id), ["a", "b"]);
+  const payload = m.publicWorldMapDossierPayload(gm);
+  assert.deepEqual(payload.regions.map(region => region.name), ["Public"]);
+  assert.deepEqual(payload.services, ["Бар"]);
+});
 test("galley survives point export and caption is escaped in HTML", async () => {
   const m = await load();
   const marker = {

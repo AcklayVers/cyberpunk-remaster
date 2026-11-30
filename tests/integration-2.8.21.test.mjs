@@ -30,7 +30,7 @@ function installImportGlobals() {
 test("embedded CIC preserves the 2.8.21 activation source resolver", async () => {
   installImportGlobals();
   const module = await import(`${pathToFileURL(runtimePath).href}?cic-11334-resolver`);
-  assert.match(runtime, /const MODULE_VERSION = "1\.13\.38"/u);
+  assert.match(runtime, /const MODULE_VERSION = "1\.13\.39"/u);
   assert.equal(typeof module.resolveActivationSourceReferences, "function");
 
   const item = { id: "WEAPON_ID", uuid: "Actor.A.Item.WEAPON_ID" };
