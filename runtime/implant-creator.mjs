@@ -1,9 +1,11 @@
 import { cyberwareSlotUsage, parseCyberwareDescription } from "./cyberware-schema.mjs";
 import { createInstalledPktSession, applyInstalledPktEdit, buildPktExport, isInstalledPktEditInProgress } from "./pkt-instance-editor.mjs";
+import { enqueueActorOperation } from "./actor-operation-queue.mjs";
+import { createRuntimeId } from "./runtime-id.mjs";
 
 const PACKAGE_ID = "cyberpunk-remaster";
 const MODULE_ID = "cyberpunk-implant-creator";
-const MODULE_VERSION = "1.13.39";
+const MODULE_VERSION = "1.13.40";
 const REMASTER_IDS = [PACKAGE_ID, "sf2e-cyberware-pkt"];
 
 const IMPLANT_LABELS = {
@@ -4799,7 +4801,7 @@ function activationChargeState(item, config = getActivationConfig(item), preferr
 }
 
 async function consumeActivationUse(item, config, preferredAction = null) {
-  if ((config.frequency ?? "unlimited") === "unlimited") return true;
+  if ((config.frequency ?? "unlimited") === "unlimited") return () => {};
 
   // Нативное Action SF2e является единственным источником истины для зарядов.
   // Поэтому отдых, ручное восстановление или любая системная механика, изменившая
@@ -4813,22 +4815,45 @@ async function consumeActivationUse(item, config, preferredAction = null) {
   if (action && frequency) {
     if (frequency.value <= 0) {
       ui.notifications.warn(`У активации «${config.name ?? item.name}» нет зарядов (${frequency.value}/${frequency.max}).`);
-      return false;
+      return null;
     }
-    await action.update({ "system.frequency.value": Math.max(0, frequency.value - 1) });
-    return true;
+    const spent = Math.max(0, frequency.value - 1);
+    await action.update({ "system.frequency.value": spent });
+    if (nativeActivationFrequencyState(action, config)?.value !== spent) {
+      throw new Error("Foundry не списал заряд активации.");
+    }
+    return async () => {
+      if (nativeActivationFrequencyState(action, config)?.value !== spent) return;
+      await action.update({ "system.frequency.value": frequency.value });
+      if (nativeActivationFrequencyState(action, config)?.value !== frequency.value) {
+        throw new Error("Foundry не восстановил заряд активации.");
+      }
+    };
   }
 
   // Legacy fallback для активаций, у которых пользователь отключил создание
   // нативного Action. Новые активации с Action сюда не попадают.
   const legacy = legacyActivationChargeState(item, config);
-  if (!legacy.key) return true;
+  if (!legacy.key) return () => {};
   if (legacy.count >= legacy.max) {
     ui.notifications.warn(`Активация «${config.name ?? item.name}» уже использована максимально допустимое число раз за этот период.`);
-    return false;
+    return null;
   }
-  await item.update({ [`flags.${MODULE_ID}.activationState`]: { key: legacy.key, count: legacy.count + 1 } });
-  return true;
+  const path = `flags.${MODULE_ID}.activationState`;
+  const previous = item.flags?.[MODULE_ID]?.activationState;
+  const spent = { key: legacy.key, count: legacy.count + 1 };
+  const matchesSpent = () => {
+    const current = item.flags?.[MODULE_ID]?.activationState;
+    return current?.key === spent.key && current.count === spent.count;
+  };
+  await item.update({ [path]: spent });
+  if (!matchesSpent()) throw new Error("Foundry не списал заряд активации.");
+  return async () => {
+    if (!matchesSpent()) return;
+    if (previous) await item.update({ [path]: previous });
+    else await item.unsetFlag(MODULE_ID, "activationState");
+    if (matchesSpent()) throw new Error("Foundry не восстановил заряд активации.");
+  };
 }
 
 function resolveActivationSourceReferences(value, item) {
@@ -4899,35 +4924,59 @@ async function postActivationChat(item, config, effect) {
 }
 
 async function activateImplant(item, preferredAction = null) {
+  const actor = item?.parent;
+  if (!actor?.createEmbeddedDocuments) return ui.notifications.warn("Активация работает на экземпляре импланта у персонажа. Сначала добавьте предмет на Actor.");
+  return enqueueActorOperation(actor, () => activateEmbeddedImplant(
+    actor,
+    actor.items.get(item.id),
+    preferredAction ? actor.items.get(preferredAction.id) : null,
+  ));
+}
+
+async function activateEmbeddedImplant(actor, item, preferredAction) {
   const config = getActivationConfig(item);
   if (!config) return ui.notifications.warn("У этого импланта нет настроенной активации.");
-  const actor = item.parent;
-  if (!actor?.createEmbeddedDocuments) return ui.notifications.warn("Активация работает на экземпляре импланта у персонажа. Сначала добавьте предмет на Actor.");
   if (!cyberwareInstalled(item)) {
     ui.notifications.warn("Установите имплант перед активацией.");
     return null;
   }
   const existing = activeActivationEffect(item);
   if (existing) return ui.notifications.warn(`Эффект «${existing.name}» уже активен. Сначала отключите его или дождитесь окончания длительности.`);
-  if (!(await consumeActivationUse(item, config, preferredAction))) return null;
   const source = buildActivatedEffectSource(item, config);
-  const [effect] = await actor.createEmbeddedDocuments("Item", [source]);
-  if (!effect) throw new Error("Не удалось создать SF2e Effect активации.");
+  const operationId = createRuntimeId();
+  source.flags[MODULE_ID].activationOperationId = operationId;
+  const isNewEffect = effect => effect?.type === "effect" &&
+    effect.flags?.[MODULE_ID]?.activationOperationId === operationId;
+  const restoreCharge = await consumeActivationUse(item, config, preferredAction);
+  if (!restoreCharge) return null;
+  let effect;
+  try {
+    const created = await actor.createEmbeddedDocuments("Item", [source]);
+    effect = created?.find(isNewEffect) ?? actor.items.find(isNewEffect);
+    if (!effect) throw new Error("Foundry не создал эффект активации.");
+  } catch (error) {
+    // A lost acknowledgement can still leave the requested effect in the collection.
+    effect = actor.items.find(isNewEffect);
+    if (!effect) {
+      try { await restoreCharge(); }
+      catch (restoreError) { throw new Error(`${error.message} ${restoreError.message}`, { cause: error }); }
+      throw error;
+    }
+  }
   await postActivationChat(item, config, effect);
   ui.notifications.info(`${item.name}: «${config.name || "Активация"}» активирована.`);
   return effect;
 }
 
-async function deactivateImplant(item, explicitEffect = null) {
+async function deactivateImplant(item) {
   const actor = item?.parent;
   if (!actor?.items) return ui.notifications.warn("Деактивация работает только у импланта, установленного на персонажа.");
+  return enqueueActorOperation(actor, () => deactivateEmbeddedImplant(item));
+}
 
-  const effects = [];
-  if (explicitEffect?.parent === actor && explicitEffect.type === "effect") effects.push(explicitEffect);
-  for (const effect of activationEffectsForItem(item)) {
-    if (!effects.some((candidate) => candidate.id === effect.id)) effects.push(effect);
-  }
-
+async function deactivateEmbeddedImplant(item) {
+  const actor = item.parent;
+  const effects = activationEffectsForItem(item);
   if (!effects.length) return ui.notifications.warn("Активный эффект этого импланта не найден.");
 
   const ids = effects.map((effect) => effect.id).filter(Boolean);
@@ -4935,6 +4984,9 @@ async function deactivateImplant(item, explicitEffect = null) {
     await actor.deleteEmbeddedDocuments("Item", ids);
   } else {
     for (const effect of effects) await effect.delete();
+  }
+  if (ids.some(id => actor.items.get(id))) {
+    throw new Error("Foundry не удалил связанный эффект активации.");
   }
 
   ui.notifications.info(`${item.name}: активируемый эффект отключён.`);
@@ -5412,7 +5464,7 @@ function injectActorActivationControls(app, html) {
           const explicitEffect = explicitEffectId ? actor.items.get(explicitEffectId) : null;
           const activeEffect = explicitEffect ?? activeActivationEffect(currentSource);
           if (activeEffect) {
-            await deactivateImplant(currentSource, activeEffect);
+            await deactivateImplant(currentSource);
           } else {
             const state = activationChargeState(currentSource, getActivationConfig(currentSource), currentAction);
             if (state.limited && !state.available) {

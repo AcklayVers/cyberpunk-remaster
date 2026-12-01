@@ -21,6 +21,76 @@ test("an implant in inventory cannot create an active effect or spend a charge",
   assert.equal(action.system.frequency.value, 1);
   assert.deepEqual(actor.items.filter(item => item.type === "effect").map(item => item.id), effects);
 });
+
+test("when Foundry vetoes an activation effect, the native action keeps its charge", async (t) => {
+  const { actor, extra, action, api, effect } = await fixture(t);
+  await effect.delete();
+  action.system.frequency.value = 1;
+  actor.createEmbeddedDocuments = async () => [];
+  await assert.rejects(api.activateImplant(extra), /эффект активации/iu);
+  assert.equal(action.system.frequency.value, 1);
+});
+
+test("a legacy activation keeps its counter when no effect was created", async (t) => {
+  const { actor, extra, action, api, effect } = await fixture(t);
+  await effect.delete();
+  extra.flags[CREATOR].activation.showOnActionsSheet = false;
+  extra.flags[CREATOR].activation.frequencyMax = 3;
+  await action.delete();
+  extra.flags[CREATOR].activationState = { key: "day:0", count: 1 };
+  actor.createEmbeddedDocuments = async () => [];
+  await assert.rejects(api.activateImplant(extra), /эффект активации/iu);
+  assert.equal(extra.flags[CREATOR].activationState.count, 1);
+});
+
+test("an effect created before a lost acknowledgement keeps the charge spent", async (t) => {
+  const { actor, extra, action, api, effect } = await fixture(t);
+  await effect.delete();
+  action.system.frequency.value = 1;
+  const create = actor.createEmbeddedDocuments.bind(actor);
+  actor.createEmbeddedDocuments = async (...args) => {
+    await create(...args);
+    throw Error("Response lost");
+  };
+  const active = await api.activateImplant(extra);
+  assert.equal(active.type, "effect");
+  assert.equal(actor.items.filter(item => item.type === "effect").length, 1);
+  assert.equal(action.system.frequency.value, 0);
+});
+
+test("a vetoed charge write cannot create an effect", async (t) => {
+  const { actor, extra, action, api, effect } = await fixture(t);
+  await effect.delete();
+  action.system.frequency.value = 1;
+  action.update = async () => undefined;
+  await assert.rejects(api.activateImplant(extra), /не списал заряд/iu);
+  assert.equal(actor.items.filter(item => item.type === "effect").length, 0);
+  assert.equal(action.system.frequency.value, 1);
+});
+
+test("concurrent activations create a single effect and spend a single charge", async (t) => {
+  const { actor, extra, action, api, effect } = await fixture(t);
+  await effect.delete();
+  action.system.frequency.value = 2;
+  action.system.frequency.max = 2;
+  await Promise.all([api.activateImplant(extra), api.activateImplant(extra)]);
+  assert.equal(actor.items.filter(item => item.type === "effect").length, 1);
+  assert.equal(action.system.frequency.value, 1);
+});
+
+test("deactivation reports a veto and cannot delete an unrelated effect", async (t) => {
+  const { actor, extra, api, effect } = await fixture(t);
+  const unrelated = { id: "unrelated-effect", type: "effect", parent: actor };
+  actor.items.push(unrelated);
+  const remove = actor.deleteEmbeddedDocuments.bind(actor);
+  actor.deleteEmbeddedDocuments = async () => [];
+  await assert.rejects(api.deactivateImplant(extra), /не удалил/iu);
+  assert.equal(actor.items.get(effect.id), effect);
+  actor.deleteEmbeddedDocuments = remove;
+  await api.deactivateImplant(extra, unrelated);
+  assert.equal(actor.items.get(unrelated.id), unrelated);
+  assert.equal(actor.items.get(effect.id), undefined);
+});
 async function fixture(t) {
   const hooks = new Map(),
     init = [];

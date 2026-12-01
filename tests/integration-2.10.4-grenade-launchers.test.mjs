@@ -22,6 +22,40 @@ test("two concurrent launcher actions cannot use the same last chamber and ammun
   assert.equal(ammo.system.quantity, 0);
   assert.equal(loaded, 0);
 });
+
+test("a silent Foundry veto of launcher ammunition does not produce a shot", async () => {
+  const { fireGrenadeLauncher } = await import("../runtime/grenade-launcher-action.mjs");
+  let loaded = 1;
+  const launcher = {
+    id: "launcher", type: "weapon", name: "Реактивный гранатомёт",
+    system: { ammo: { capacity: 1 } },
+    getFlag: () => loaded,
+    async setFlag(_scope, _key, value) { loaded = value; },
+  };
+  const ammunition = { type: "ammo", name: "Ракета", system: { quantity: 1 }, async update() {} };
+  const messages = [];
+  await assert.rejects(fireGrenadeLauncher({ launcher, ammunition, createMessage: data => messages.push(data) }), /боеприпас/iu);
+  assert.equal(loaded, 1);
+  assert.deepEqual(messages, []);
+});
+
+test("a silent magazine write veto returns ammunition without a shot", async () => {
+  const { fireGrenadeLauncher } = await import("../runtime/grenade-launcher-action.mjs");
+  const launcher = {
+    id: "launcher", type: "weapon", name: "Реактивный гранатомёт",
+    system: { ammo: { capacity: 1 } },
+    getFlag: () => 1,
+    async setFlag() {},
+  };
+  const ammunition = {
+    type: "ammo", name: "Ракета", system: { quantity: 1 },
+    async update(changes) { this.system.quantity = changes["system.quantity"]; },
+  };
+  const messages = [];
+  await assert.rejects(fireGrenadeLauncher({ launcher, ammunition, createMessage: data => messages.push(data) }), /зарядов/iu);
+  assert.equal(ammunition.system.quantity, 1);
+  assert.deepEqual(messages, []);
+});
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import fs from "node:fs/promises";

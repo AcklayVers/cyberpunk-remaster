@@ -54,10 +54,18 @@ async function fireLoadedLauncher(launcher, ammunition, createMessage) {
   // Do not touch any damage, traits, actor or CPEL flags. Only the ammo count and
   // independent Remaster magazine counter are altered on explicit firing.
   await ammunition.update({'system.quantity':quantity-1});
-  try { await launcher.setFlag(MODULE_ID,LOADED,loaded-1); }
-  catch(error) {
-    await ammunition.update({'system.quantity':quantity}).catch(()=>{});
-    throw error;
+  if (Number(ammunition.system?.quantity) !== quantity - 1) {
+    throw new Error('Foundry не списал боеприпас.');
+  }
+  try {
+    await launcher.setFlag(MODULE_ID, LOADED, loaded - 1);
+    if (launcherLoaded(launcher) !== loaded - 1) throw new Error('Foundry не изменил число зарядов в магазине.');
+  } catch (error) {
+    if (launcherLoaded(launcher) !== loaded - 1) {
+      await ammunition.update({'system.quantity':quantity});
+      if (Number(ammunition.system?.quantity) !== quantity) throw new Error(`${error.message} Foundry не вернул боеприпас.`, { cause: error });
+      throw error;
+    }
   }
   const dc=classDC(launcher.actor);
   const grenade=`<strong>${esc(ammunition.name)}</strong>`;
@@ -77,6 +85,7 @@ export function reloadGrenadeLauncher({launcher}) {
     if (!isGrenadeLauncher(current)) throw new Error('Это не гранатомёт.');
     const value = magazineCapacity(current);
     await current.setFlag(MODULE_ID, LOADED, value);
+    if (launcherLoaded(current) !== value) throw new Error('Foundry не перезарядил магазин.');
     return value;
   });
 }
