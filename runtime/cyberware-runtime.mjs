@@ -27,6 +27,7 @@ function isActingUser(userId) {
 function clearPktCacheForCompendiumDocument(document) {
   if (
     document?.pack === `${MODULE_ID}.cyberpunk-items` ||
+    document?.pack === "cyberpunk-equipment-library.implants" ||
     document?.pack === `${MODULE_ID}.cyberpunk-journals`
   ) {
     CyberwareTab.clearPktContentCache();

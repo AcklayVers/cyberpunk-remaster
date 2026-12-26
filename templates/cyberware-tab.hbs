@@ -1,4 +1,5 @@
 <div class="cw-tab {{#if readOnly}}cw-readonly{{/if}}">
+  <div class="rp-host" data-ripper></div>
   {{#if readOnly}}
   <div class="cw-readonly-notice">
     <i class="fa-solid fa-eye" aria-hidden="true"></i>
@@ -310,7 +311,7 @@
   {{/if}}
 
   {{#if bases.length}}
-  <section class="cw-section">
+  <section class="cw-section" data-rp-section="bases">
     <h3 class="cw-section-heading">Базы</h3>
     {{#each bases}}
     <div class="cw-base-card" data-item-id="{{id}}">
@@ -419,7 +420,7 @@
   {{/if}}
 
   {{#if internals.length}}
-  <section class="cw-section">
+  <section class="cw-section" data-rp-section="internal">
     <h3 class="cw-section-heading cw-section-heading-with-capacity">Внутренние <span class="cw-capacity-indicator {{#if internalCapacity.over}}over{{/if}}" title="Слоты внутренних имплантов: {{internalCapacity.used}} из {{internalCapacity.limit}}"><b>{{internalCapacity.used}}/{{internalCapacity.limit}}</b></span></h3>
     <div class="cw-simple-list">
       {{#each internals}}
@@ -441,7 +442,7 @@
   {{/if}}
 
   {{#if externals.length}}
-  <section class="cw-section">
+  <section class="cw-section" data-rp-section="external">
     <h3 class="cw-section-heading cw-section-heading-with-capacity">Внешние <span class="cw-capacity-indicator {{#if externalCapacity.over}}over{{/if}}" title="Слоты внешних имплантов: {{externalCapacity.used}} из {{externalCapacity.limit}}"><b>{{externalCapacity.used}}/{{externalCapacity.limit}}</b></span></h3>
     <div class="cw-simple-list">
       {{#each externals}}
@@ -463,7 +464,7 @@
   {{/if}}
 
   {{#if fashion.length}}
-  <section class="cw-section">
+  <section class="cw-section" data-rp-section="fashion">
     <h3 class="cw-section-heading cw-section-heading-with-capacity">Стилевые <span class="cw-capacity-indicator {{#if fashionCapacity.over}}over{{/if}}" title="Слоты стилевых имплантов: {{fashionCapacity.used}} из {{fashionCapacity.limit}}"><b>{{fashionCapacity.used}}/{{fashionCapacity.limit}}</b></span></h3>
     <div class="cw-simple-list">
       {{#each fashion}}

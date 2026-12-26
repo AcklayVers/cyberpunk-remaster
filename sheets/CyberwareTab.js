@@ -20,6 +20,8 @@ import {
   cyberwareSlotUsage,
 } from "../runtime/cyberware-schema.mjs";
 import { enqueueActorOperation } from "../runtime/actor-operation-queue.mjs";
+import { mountRipper, clearRipper } from "../runtime/ripper.mjs";
+import { libraryGrades } from "../runtime/ripper-model.mjs";
 import {
   applyHumanityAdjustments as applyHumanityAdjustmentList,
   calculateHumanity,
@@ -210,6 +212,7 @@ export class CyberwareTab {
     const key = this.sheetKey(app);
     activeTabs.delete(key);
     scrollPositions.delete(key);
+    clearRipper(key);
   }
 
   static canMutate(app) {
@@ -328,7 +331,10 @@ export class CyberwareTab {
     try {
       const pktContent = await this.loadPktContent();
       pktModels = pktContent.models;
-      pktReplacements = pktContent.replacements;
+      pktReplacements = libraryGrades(
+        pktContent.replacements ?? [],
+        !!globalThis.game?.packs?.get?.("cyberpunk-equipment-library.implants"),
+      );
     } catch (error) {
       console.error(`${MODULE_ID} | Failed to load PKT models`, error);
       pktModelsError = error?.message || "Не удалось загрузить модели ПКТ.";
@@ -349,6 +355,7 @@ export class CyberwareTab {
     if (!container.isConnected) return;
 
     container.innerHTML = html;
+    mountRipper(this, app, container, data);
     const scroller = container.querySelector(".cw-tab");
     if (scroller) {
       scroller.scrollTop = scrollPositions.get(this.sheetKey(app)) ?? 0;
@@ -1462,7 +1469,7 @@ export class CyberwareTab {
     return update;
   }
 
-  static async setInstalled(actor, item, installed) {
+  static async setInstalled(actor, item, installed, { ripperZone } = {}) {
     const currentlyInstalled = this.isInstalled(item);
     if (currentlyInstalled === installed) return true;
 
@@ -1502,6 +1509,9 @@ export class CyberwareTab {
 
     const update = this.installationUpdate(item, installed);
     delete update._id;
+    if (ripperZone && this.getImplantType(item) === "base") {
+      update[`flags.${MODULE_ID}.ripperZone`] = ripperZone;
+    }
     await item.update(update, { cyberpunkRemasterManaged: true });
     await this.reconcileHumanity(actor);
     await this.reconcileGrantedItems(actor);
@@ -1821,6 +1831,7 @@ export class CyberwareTab {
       pktBodyId: body.id,
       pktParentFamily: null,
       pktQuantityIndex: this.getFlag(base, "pktQuantityIndex") ?? 0,
+      ripperZone: this.getFlag(base, "ripperZone") ?? null,
       pktReplaceableBase: true,
     };
     if (hasOwn(source.system, "quantity")) source.system.quantity = 1;
@@ -2189,15 +2200,15 @@ export class CyberwareTab {
     container
       .querySelectorAll(".cw-humanity-input[data-field='current']")
       .forEach((input) => {
-        input.addEventListener("change", (event) => {
+        input.addEventListener("change", () => {
           void this.runMutation(
             input,
             async () => {
               if (!this.canMutate(app)) return;
-              const maximum = safeInt(event.currentTarget.max);
+              const maximum = this.getHumanity(actor).max;
               const value = Math.min(
                 maximum,
-                safeInt(event.currentTarget.value),
+                safeInt(input.value, { max: maximum }),
               );
               await actor.setFlag(MODULE_ID, "humanity", { current: value });
             },
@@ -2367,7 +2378,10 @@ export class CyberwareTab {
       });
     });
 
-    container.querySelectorAll(".cw-base-select").forEach((select) => {
+    const baseSelectors = container.querySelectorAll(
+      ".cw-base-select:not(.cw-pkt-base-replace)",
+    );
+    baseSelectors.forEach((select) => {
       select.addEventListener("change", (event) => {
         const baseId = event.currentTarget.value;
         if (!baseId) return;

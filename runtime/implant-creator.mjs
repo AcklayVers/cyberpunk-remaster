@@ -5902,6 +5902,20 @@ Hooks.once("init",()=>{
       deletePktModel:deleteCustomPktModel,
       activate:activateImplant,
       deactivate:deactivateImplant,
+      activationStatus(item) {
+        const config = getActivationConfig(item);
+        if (!config) return null;
+        const charges = activationChargeState(item, config);
+        const effect = activeActivationEffect(item);
+        return {
+          name: config.name || item.name,
+          active: !!effect,
+          duration: effect?.system?.duration,
+          remaining: effect?.remainingDuration?.remaining,
+          available: charges.available,
+          charges: charges.limited ? `${charges.value}/${charges.max}` : null,
+        };
+      },
       createFromData:async(data)=>{
     const namespace=activeRemasterId(), source=await getTemplateSource(data.templateKey??"blank");
     const merged={name:"Новый имплант",img:"",implantType:"internal",hardCost:0,stressFormula:"0",stressDisplay:"0",stressInlineRoll:true,checkSyntax:"",slots:0,internalSlots:0,externalSlots:0,itemDocumentType:"equipment",itemLevel:0,priceEddies:0,itemSize:"med",bulkValue:0,rarity:"common",weaponCategory:"martial",weaponGrade:"commercial",weaponGroup:"brawling",weaponBaseItem:"fist",weaponBonus:0,weaponDamageDice:1,weaponDamageDie:"d6",weaponDamageType:"bludgeoning",weaponBonusDamage:0,weaponSplashDamage:0,weaponRange:null,weaponReload:"",weaponUsage:"held-in-one-hand",weaponExpend:null,weaponAmmoBaseType:"",weaponAmmoBuiltIn:false,weaponAmmoCapacity:0,weaponHardness:0,weaponHpMax:0,weaponMaterialType:"",weaponMaterialGrade:"",weaponTraits:[],weaponSystemPatch:{},armorCategory:"light",armorGrade:"commercial",armorGroup:"cloth",armorBaseItem:"",armorAcBonus:1,armorDexCap:3,armorCheckPenalty:0,armorSpeedPenalty:0,armorStrength:0,armorHardness:0,armorHpMax:0,armorMaterialType:"",armorMaterialGrade:"",armorTraits:[],armorSystemPatch:{},bodyHtml:"",traits:[],grantItemUuids:[],rules:[],replaceTemplateRules:true,installed:false,pktOnly:false,pktBody:false,pktBiosystem:false,pktReplaceable:false,pktReplaceableBase:true,pktQuality:0,pktComponentQuality:0,exclusiveFamily:"",pktFamily:"",pktParentFamily:"",humanityEnabled:false,humanityMode:"add",humanityValue:0,humanityLabel:"",activationEnabled:false,activationName:"Активировать",activationActionType:"action1",activationTraits:"",activationRequirements:"",activationTrigger:"",activationFrequency:"unlimited",activationFrequencyMax:1,activationDurationValue:1,activationDurationUnit:"rounds",activationExpiry:"",activationEffectName:"",activationEffectImg:"",activationEffectDescription:"",activationGrantItemUuids:[],activationEffectRules:[],activationEffectTokenIcon:true,activationChatMessage:true,activationShowOnSheet:true,...data};
