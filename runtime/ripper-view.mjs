@@ -58,7 +58,6 @@ export function header({ data, state, powers }) {
     ${navItem(state.page, "inventory", "Инвентарь · " + pending)}
     ${navItem(state.page, "pkt", "Модели ПКТ")}
     ${navItem(state.page, "effects", icon("bolt") + " Эффекты" + (active ? " · " + active : ""))}
-    ${navItem(state.page, "library", "Библиотека")}
     ${navItem(state.page, "all", "Все импланты")}
   </div>`;
 }
@@ -75,7 +74,7 @@ function card(z, selected, powers) {
   return `<button type="button" class="rp-rack ${z === selected ? "rp-selected" : ""} ${z.used > z.limit ? "rp-excess" : ""}" data-rp="zone" data-value="${esc(z.key)}" title="${esc([title(z), names].filter(Boolean).join(" · "))}" aria-label="${esc(z.label)} · ${specs(z)} · Открыть">
     <span class="rp-line"><b>${esc(z.label)}</b><span>${count(z)}</span></span>
     <span class="rp-sockets"><span class="rp-main">${art(z)}</span>${markers || `<small>${z.missing ? "Отсутствует" : z.family && !z.base ? "Нет базы" : "Пусто"}</small>`}${z.items.length > 3 ? `<b class="rp-more">+${z.items.length - 3}</b>` : ""}</span>
-    <span class="rp-sub">${specs(z)} ${icon("angle-right")}</span>
+    <span class="rp-sub">${z.family && !z.base ? "Открыть зону" : specs(z)} ${icon("angle-right")}</span>
   </button>`;
 }
 function body(zones, z, pkt, trial = false) {
@@ -145,11 +144,11 @@ export function detail({ z, data, zones }) {
 export function fitting(ctx, choices, choice) {
   const { C, actor, z, zones, data } = ctx;
   const item = choice?.item;
-  const head = `<div class="rp-sectionbar">${button("zone", icon("arrow-left") + " Назад", z.key)}<b>Примерка · ${esc(z.label)}</b>${button("page", "Библиотека", "library")}</div>`;
+  const head = `<div class="rp-sectionbar">${button("zone", icon("arrow-left") + " Назад", z.key)}<b>Примерка · ${esc(z.label)}</b>${button("page", "Инвентарь", "inventory")}</div>`;
   if (!item)
     return (
       head +
-      "<p>Подходящих предметов в инвентаре нет. Можно открыть библиотеку или проверить все импланты.</p>"
+      "<p>Подходящих предметов в инвентаре нет. Перетащите имплант из компендиума в инвентарь персонажа.</p>"
     );
   const p = previewImplant(C, actor, z, item);
   const options = choices
@@ -175,7 +174,7 @@ export function fitting(ctx, choices, choice) {
   return (
     head +
     `<div class="rp-fitting">
-    <div class="rp-pick"><input class="rp-filter" type="search" aria-label="Поиск по инвентарю" placeholder="Найти имплант"><div class="rp-options">${options}</div></div>
+    <div class="rp-pick"><input class="rp-filter" type="search" aria-label="Поиск по инвентарю" placeholder="Найти имплант"><div class="rp-options">${options}</div><p class="rp-empty" role="status">Ничего не найдено</p></div>
     ${body(zones, z, data.hasPktBody, true)}
     <div class="rp-comparison">${image(item)}<b>${esc(item.name)}</b>
       ${button("open", "Карточка предмета", item.id)}

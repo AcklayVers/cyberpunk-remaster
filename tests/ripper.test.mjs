@@ -7,7 +7,7 @@ import {
   previewImplant,
   zonesForActor,
 } from "../runtime/ripper-model.mjs";
-import { diagram, detail, fitting } from "../runtime/ripper-view.mjs";
+import { diagram, detail, fitting, header } from "../runtime/ripper-view.mjs";
 
 const ns = "cyberpunk-remaster";
 function implant(id, type, flags = {}, name = id) {
@@ -139,6 +139,54 @@ test("Preview uses library family, free modules, real costs, limits and Humanity
   const tooBig = previewImplant(C, ctx.actor, { ...ctx.z, used: 7 }, selected);
   assert.match(tooBig.reason, /слотов/);
 });
+test("Ripper keeps inventory and the complete list, without an embedded compendium", () => {
+  const ctx = context([base("r")]);
+  const nav = header(ctx);
+  assert.equal((nav.match(/class="rp-nav"/g) ?? []).length, 1);
+  for (const page of ["map", "inventory", "pkt", "effects", "all"]) {
+    assert.match(nav, new RegExp(`data-value="${page}"`));
+  }
+  const empty = fitting(ctx, [], undefined);
+  assert.match(empty, /data-value="inventory"/);
+  assert.doesNotMatch(nav + empty, /Библиотека|data-value="library"/);
+});
+
+test("Unlink removes all historical base links in one write without extracting the module", async () => {
+  const item = implant("m", "module", { parentId: "right" });
+  item.flags["cyberpunk-equipment-library"] = { parentId: "left" };
+  item.flags["cyberpunk-cyberware"] = { parentId: "obsolete" };
+  const updates = [];
+  item.update = async (update) => updates.push(update);
+  item.unsetFlag = async (scope, key) =>
+    updates.push({ [`flags.${scope}.${key}`]: null });
+  const actor = { isOwner: true, items: new Map([[item.id, item]]) };
+  let unlink;
+  const button = {
+    dataset: { itemId: item.id },
+    addEventListener: (type, fn) => {
+      unlink = fn;
+    },
+  };
+  const container = {
+    querySelector: () => null,
+    querySelectorAll: (sel) => (sel === ".cw-unlink-btn" ? [button] : []),
+  };
+  class Sheet extends C {
+    static runMutation(_button, fn) {
+      return fn();
+    }
+  }
+  Sheet.activateListeners({ actor }, container);
+  unlink({ preventDefault() {}, stopPropagation() {} });
+  assert.deepEqual(updates, [
+    {
+      "flags.cyberpunk-remaster.parentId": null,
+      "flags.cyberpunk-equipment-library.parentId": null,
+      "flags.cyberpunk-cyberware.parentId": null,
+    },
+  ]);
+});
+
 test("Library grades replace stock suggestions without dropping authored bases or legacy support", () => {
   const catalog = [
     "cyberpunk-remaster.cyberpunk-items",

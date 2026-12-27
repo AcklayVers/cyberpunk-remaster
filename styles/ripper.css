@@ -11,10 +11,9 @@
   color: #ffe8e1;
   border: 1px solid #7e3039;
   border-radius: 0;
-  font:
-    clamp(12px, 1.6cqi, 16px)/1.25 "Segoe UI",
-    Arial,
-    sans-serif;
+  --rp-font: "Roboto", "Segoe UI", Arial, sans-serif;
+  font: 400 clamp(13px, 1.55cqi, 16px)/1.35 var(--rp-font);
+  font-variant-numeric: tabular-nums;
 }
 .cw-tab.rp-ready[data-rp-health="cw-state-edgy"] {
   --rp-tone: #ffc052;
@@ -75,10 +74,7 @@
   border-radius: 0;
   padding: 0.5em 0.7em;
   margin: 0;
-  font:
-    600 1em/1.15 "Segoe UI",
-    Arial,
-    sans-serif;
+  font: 500 1em/1.25 var(--rp-font);
   text-align: center;
   text-shadow: none;
   box-shadow: none;
@@ -100,7 +96,7 @@
   background: var(--rp-yellow);
   border: 0;
   color: #1c1015;
-  font-weight: 750;
+  font-weight: 700;
   clip-path: polygon(
     0 0,
     100% 0,
@@ -151,10 +147,8 @@
   display: flex;
   align-items: center;
   gap: 0.34em;
-  font:
-    bold italic clamp(20px, 3.8cqi, 39px)/1 Bahnschrift,
-    "Segoe UI",
-    sans-serif;
+  font: 700 clamp(20px, 3.55cqi, 37px)/1 var(--rp-font);
+  letter-spacing: 0.035em;
   color: #ff645f;
   margin-right: 1cqi;
 }
@@ -184,11 +178,10 @@
 }
 .cw-tab .rp-health b {
   margin-left: auto;
-  font-family: Consolas, monospace;
   font-size: 1.15em;
 }
 .cw-tab .rp-health small {
-  font-size: 0.86em;
+  font-size: 0.91em;
   letter-spacing: 0.02em;
   color: #f7cfcd;
 }
@@ -225,7 +218,7 @@
   flex: 1 0 auto;
   border-color: transparent;
   background: transparent;
-  font-size: 0.92em;
+  font-size: 1em;
   color: #e5c2bf;
   padding: 0.45em 0.55em;
   line-height: 1.2;
@@ -479,16 +472,17 @@
 }
 .cw-tab .rp-line {
   justify-content: space-between;
-  font-size: clamp(11px, 1.72cqi, 18px);
-  text-transform: uppercase;
-  font-family: Bahnschrift, Arial, sans-serif;
+  font-size: clamp(12px, 1.82cqi, 19px);
+  line-height: 1.15;
+}
+.cw-tab .rp-line b {
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 .cw-tab .rp-line > span {
   white-space: nowrap;
   color: #ffe4db;
-  font:
-    600 0.92em Consolas,
-    monospace;
+  font: 500 0.92em/1.2 var(--rp-font);
 }
 .cw-tab .rp-excess .rp-line > span {
   color: var(--rp-yellow);
@@ -496,7 +490,8 @@
 .cw-tab .rp-sub {
   color: #d7a7a6;
   justify-content: space-between;
-  font-size: 0.81em;
+  font-size: 0.88em;
+  font-weight: 400;
 }
 .cw-tab .rp-selected .rp-sub {
   color: var(--rp-aqua);
@@ -539,16 +534,12 @@
   position: absolute;
   bottom: 0;
   right: 0;
-  font:
-    700 0.78em Consolas,
-    monospace;
+  font: 700 0.78em/1.2 var(--rp-font);
   background: #271015;
   color: var(--rp-yellow);
 }
 .cw-tab .rp-more {
-  font:
-    600 0.86em Consolas,
-    monospace;
+  font: 500 0.86em/1.2 var(--rp-font);
   color: var(--rp-aqua);
 }
 .cw-tab .rp-lit,
@@ -594,17 +585,12 @@
   overflow-wrap: anywhere;
 }
 .cw-tab .rp-caption > strong {
-  font:
-    700 clamp(16px, 2.65cqi, 30px)/1.1 Bahnschrift,
-    Arial,
-    sans-serif;
+  font: 700 clamp(17px, 2.45cqi, 28px)/1.2 var(--rp-font);
 }
 .cw-tab .rp-caption small,
 .cw-tab .rp-caption > span {
   color: #ffada9;
-  font:
-    600 0.95em Consolas,
-    monospace;
+  font: 500 0.95em/1.2 var(--rp-font);
 }
 .cw-tab .rp-caption > span {
   color: var(--rp-aqua);
@@ -648,6 +634,10 @@
   width: 47%;
   max-width: 300px;
 }
+.cw-tab .rp-host .rp-filter::placeholder {
+  color: #c3a9ad;
+  opacity: 1;
+}
 .cw-tab .rp-host .rp-back {
   color: var(--rp-aqua);
 }
@@ -674,26 +664,6 @@
   background: none;
   padding: 0;
 }
-.cw-tab .rp-library {
-  display: grid;
-  gap: 0.7em;
-  padding: 1em;
-}
-.cw-tab .rp-books {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 214px), 1fr));
-  gap: 6px;
-}
-.cw-tab .rp-books button[data-rp] {
-  text-align: left;
-  justify-content: start;
-  color: #ffece5;
-  background: #211318;
-}
-.cw-tab .rp-books img {
-  width: 38px;
-  height: 38px;
-}
 .cw-tab .rp-fitting {
   grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(0, 1fr) 32% minmax(0, 1fr);
@@ -714,6 +684,10 @@
   min-height: 0;
   flex-direction: column;
   gap: 0.5em;
+}
+.cw-tab .rp-fitting:not(.rp-no-results) .rp-empty,
+.cw-tab .rp-fitting.rp-no-results .rp-comparison {
+  display: none;
 }
 .cw-tab .rp-options {
   overflow: auto;
@@ -771,7 +745,6 @@
 }
 .cw-tab .rp-comparison > span b {
   color: #ffecdf;
-  font-family: Consolas, monospace;
 }
 .cw-tab .rp-comparison > p {
   padding: 0.55em;
@@ -800,7 +773,7 @@
   padding: 0.44em 0.65em;
 }
 .cw-tab.rp-ready .cw-item-name {
-  font-size: 1em;
+  font: 500 1em/1.35 var(--rp-font);
   overflow: visible;
   white-space: normal;
   text-align: left;
@@ -848,6 +821,57 @@
   color: var(--rp-aqua);
   border-color: #398884;
   background: #113035;
+}
+/* The sheet theme applies !important gradients to every button, including
+   map pins and item names. Keep the override local to the Ripper panel. */
+@layer remaster-ripper {
+  .cw-tab.rp-ready :is(button, select, input) {
+    font-family: var(--rp-font) !important;
+    text-shadow: none !important;
+  }
+  .cw-tab.rp-ready button.cw-item-name {
+    background: none !important;
+    border: none !important;
+    color: #ffede6 !important;
+    box-shadow: none !important;
+  }
+  .cw-tab.rp-ready button.cw-item-name:is(:hover, :focus-visible) {
+    color: var(--rp-aqua) !important;
+    text-decoration: underline;
+  }
+  .cw-tab .rp-host button[data-rp] {
+    background: var(--rp-button-bg, #331620) !important;
+    border-color: var(--rp-button-edge, var(--rp-rule)) !important;
+    color: var(--rp-button-text, #ffceca) !important;
+    box-shadow: none !important;
+  }
+  .cw-tab .rp-host :is(.rp-nav button, .rp-info button, .rp-health) {
+    --rp-button-bg: transparent;
+    --rp-button-edge: transparent;
+    --rp-button-text: #f5d8d4;
+  }
+  .cw-tab .rp-host button.rp-health {
+    --rp-button-text: var(--rp-tone);
+  }
+  .cw-tab .rp-host :is(.rp-rack, .rp-choice) {
+    --rp-button-bg: linear-gradient(105deg, #421721aa, #240f17);
+    --rp-button-text: #ffece6;
+  }
+  .cw-tab .rp-host :is(button.rp-on, .rp-selected, .rp-scan, .rp-back) {
+    --rp-button-bg: linear-gradient(100deg, #153e42, #0c2429);
+    --rp-button-edge: #399c9e;
+    --rp-button-text: var(--rp-aqua);
+  }
+  .cw-tab .rp-host :is(.rp-cta, .rp-mode) {
+    --rp-button-bg: var(--rp-yellow);
+    --rp-button-edge: var(--rp-yellow);
+    --rp-button-text: #1c1015;
+  }
+  .cw-tab .rp-host button[data-rp]:enabled:is(:hover, :focus-visible) {
+    --rp-button-bg: #402416;
+    --rp-button-edge: var(--rp-yellow);
+    --rp-button-text: var(--rp-yellow);
+  }
 }
 .cw-tab .rp-beam,
 .cw-tab .rp-xray {
@@ -952,7 +976,7 @@
     padding: 0.4em;
   }
   .cw-tab .rp-map .rp-line {
-    font-size: clamp(10px, 2cqi, 12px);
+    font-size: clamp(11px, 2.22cqi, 14px);
     text-transform: none;
   }
   .cw-tab.rp-ready .cw-base-select {

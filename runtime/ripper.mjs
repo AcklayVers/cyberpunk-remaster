@@ -10,16 +10,13 @@ import {
   detail,
   fitting,
   effects,
-  esc,
   button,
   icon,
 } from "./ripper-view.mjs";
 
 const sheets = new Map();
-const packId = "cyberpunk-equipment-library.implants";
 const creator = () =>
   globalThis.game?.modules?.get(MODULE_ID)?.api?.implantCreator;
-const library = () => globalThis.game?.packs?.get(packId);
 export function clearRipper(key) {
   sheets.delete(key);
 }
@@ -64,53 +61,20 @@ function pageControls(ctx) {
       );
     case "effects":
       return effects(ctx);
-    case "library":
-      return (
-        strip("Библиотека имплантов") +
-        '<div class="rp-library"><input class="rp-filter" type="search" aria-label="Поиск по библиотеке" placeholder="Найти имплант"><span>Перетащите предмет в инвентарь листа. Нажатие открывает карточку.</span><div class="rp-books">Загрузка…</div></div>'
-      );
     default:
       return diagram(ctx);
   }
 }
 
-function libraryItems(host) {
-  const box = host.querySelector(".rp-books");
-  const pack = library();
-  if (!pack || pack.visible === false) {
-    box.textContent =
-      "Компендиум «Импланты» недоступен. Проверьте модуль «Библиотека снаряжения» и права доступа.";
-    return;
-  }
-  Promise.resolve()
-    .then(() => pack.getIndex())
-    .then((index) => {
-      if (!box.isConnected) return;
-      const entries = Array.from(index.values()).sort((a, b) =>
-        String(a.name).localeCompare(b.name, "ru"),
-      );
-      box.innerHTML =
-        entries
-          .map(
-            (i) =>
-              `<button type="button" data-rp="library-item" draggable="true" data-value="${esc(i._id ?? i.id)}"><img loading="lazy" draggable="false" alt="" src="${esc(i.img || "icons/svg/item-bag.svg")}"><span>${esc(i.name)}</span></button>`,
-          )
-          .join("") || "В библиотеке пока нет предметов.";
-      const input = host.querySelector(".rp-filter");
-      if (input?.value) filterRows(host.parentElement, input.value);
-    })
-    .catch(() => {
-      box.textContent = "Не удалось загрузить библиотеку имплантов.";
-    });
-}
-
 function filterRows(root, value) {
   const search = value.trim().toLocaleLowerCase("ru");
   for (const el of root.querySelectorAll(
-    ".rp-choice,.rp-books button,.cw-base-card .cw-module-row,[data-rp-section] .cw-item-row",
+    ".rp-choice,.cw-base-card .cw-module-row,[data-rp-section] .cw-item-row",
   )) {
     const key = (
-      el.querySelector(".cw-item-name") ?? el
+      el.querySelector(".cw-item-name") ??
+      el.querySelector(".rp-choice > span")?.firstChild ??
+      el
     ).textContent.toLocaleLowerCase("ru");
     el.classList.toggle("rp-miss", !!search && !key.includes(search));
   }
@@ -224,7 +188,6 @@ export function mountRipper(C, app, container, data) {
     const draw = (reset = true) => {
       host.innerHTML = header(ctx) + pageControls(ctx);
       switchSections(root, ctx);
-      if (state.page === "library") libraryItems(host);
       if (reset) root.scrollTop = 0;
     };
     draw(false);
@@ -286,6 +249,23 @@ export function mountRipper(C, app, container, data) {
       );
     }
 
+    function choose(value, typing = false) {
+      const input = host.querySelector(".rp-filter");
+      const scroll = host.querySelector(".rp-options").scrollTop;
+      state.choice = value;
+      draw(false);
+      const field = host.querySelector(".rp-filter");
+      field.value = input.value;
+      filterRows(root, field.value);
+      host.querySelector(".rp-options").scrollTop = typing ? 0 : scroll;
+      if (typing) {
+        field.focus({ preventScroll: true });
+        field.setSelectionRange(input.selectionStart, input.selectionEnd);
+      } else {
+        host.querySelector(".rp-choice.rp-on")?.focus({ preventScroll: true });
+      }
+    }
+
     async function perform(control) {
       const { rp: action, value } = control.dataset;
       const target = zones.find((z) => z.key === value);
@@ -308,22 +288,10 @@ export function mountRipper(C, app, container, data) {
         state.page = action;
         state.choice = null;
       } else if (action === "choose") {
-        const filter = host.querySelector(".rp-filter").value;
-        const list = host.querySelector(".rp-options");
-        const scroll = list.scrollTop;
-        state.choice = value;
-        draw(false);
-        host.querySelector(".rp-filter").value = filter;
-        filterRows(root, filter);
-        host.querySelector(".rp-options").scrollTop = scroll;
-        host.querySelector(".rp-choice.rp-on")?.focus({ preventScroll: true });
-        return;
+        return choose(value);
       } else if (action === "open")
         return actor.items.get(value)?.sheet?.render(true);
-      else if (action === "library-item") {
-        const item = await library()?.getDocument(value);
-        return item?.sheet?.render(true);
-      } else if (!C.canMutate(app) || !data.editable) return;
+      else if (!C.canMutate(app) || !data.editable) return;
       else if (action === "install") return install(control, value);
       else if (action === "limb") {
         if (!target?.limb || target.base || target !== ctx.z) return;
@@ -388,18 +356,23 @@ export function mountRipper(C, app, container, data) {
       );
     });
     host.addEventListener("input", (e) => {
-      if (e.target.matches(".rp-filter")) filterRows(root, e.target.value);
-    });
-    host.addEventListener("dragstart", (e) => {
-      const el = e.target.closest('[data-rp="library-item"]');
-      if (!el || !e.dataTransfer) return;
-      e.dataTransfer.setData(
-        "text/plain",
-        JSON.stringify({
-          type: "Item",
-          uuid: `Compendium.${packId}.Item.${el.dataset.value}`,
-        }),
-      );
+      if (!e.target.matches(".rp-filter")) return;
+      filterRows(root, e.target.value);
+      if (state.page !== "fit") return;
+      // Never offer to install an item hidden by the inventory search.
+      const match = host.querySelector(".rp-choice:not(.rp-miss)");
+      if (!match) {
+        host.querySelector('[data-rp="install"]').disabled = true;
+      } else if (
+        host.querySelector(".rp-choice.rp-on.rp-miss") ||
+        host.querySelector(".rp-fitting.rp-no-results")
+      ) {
+        choose(match.dataset.value, true);
+        return;
+      }
+      host
+        .querySelector(".rp-fitting")
+        .classList.toggle("rp-no-results", !match);
     });
     root.addEventListener("keydown", (e) => {
       if (

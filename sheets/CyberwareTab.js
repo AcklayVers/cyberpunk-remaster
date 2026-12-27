@@ -2226,7 +2226,11 @@ export class CyberwareTab {
           async () => {
             if (!this.canMutate(app)) return;
             const item = actor.items.get(button.dataset.itemId);
-            if (item) await item.unsetFlag(MODULE_ID, "parentId");
+            if (!item || this.getImplantType(item) !== "module") return;
+            // getFlag also reads imported links from the library and legacy module.
+            const update = {};
+            this.clearModuleParent(update, item);
+            await item.update(update);
           },
           actor,
         );
